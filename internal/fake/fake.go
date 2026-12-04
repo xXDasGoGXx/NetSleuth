@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/xXDasGoGXx/NetSleuth/internal/snmp"
 )
@@ -20,8 +21,14 @@ type Agent struct {
 
 type Net struct {
 	Agents map[string]*Agent
-	Calls  int
+	calls  atomic.Int64
 }
+
+// Calls is how many requests the agents answered (safe across goroutines).
+func (n *Net) Calls() int64 { return n.calls.Load() }
+
+// ResetCalls zeroes the counter.
+func (n *Net) ResetCalls() { n.calls.Store(0) }
 
 func New() *Net { return &Net{Agents: map[string]*Agent{}} }
 
@@ -43,7 +50,7 @@ func (n *Net) agent(host string, cred snmp.Credential) (*Agent, error) {
 }
 
 func (n *Net) Walk(ctx context.Context, host string, cred snmp.Credential, vctx, oid string) ([]snmp.Value, error) {
-	n.Calls++
+	n.calls.Add(1)
 	a, err := n.agent(host, cred)
 	if err != nil {
 		return nil, err
@@ -60,7 +67,7 @@ func (n *Net) Walk(ctx context.Context, host string, cred snmp.Credential, vctx,
 }
 
 func (n *Net) Get(ctx context.Context, host string, cred snmp.Credential, oids ...string) ([]snmp.Value, error) {
-	n.Calls++
+	n.calls.Add(1)
 	a, err := n.agent(host, cred)
 	if err != nil {
 		return nil, err

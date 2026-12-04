@@ -28,12 +28,15 @@ func TestRunFollowsNeighbours(t *testing.T) {
 		t.Fatalf("skipped: %+v", r.Skipped)
 	}
 	// Known credential first: one Get per device instead of two.
-	n.Calls = 0
+	n.ResetCalls()
 	o.Known = map[string]string{"192.168.99.1": "core", "10.0.8.2": "core"}
 	o.Scope = []*net.IPNet{cidr("10.0.8.0/24")}
 	r = Run(context.Background(), collect.Collector{SNMP: n}, o)
 	if len(r.Devices) != 2 || r.Skipped[0].Why != "outside the discovery ranges" {
 		t.Fatalf("second run: %+v %+v", r.Devices, r.Skipped)
+	}
+	if n.Calls() == 0 {
+		t.Fatal("no requests counted")
 	}
 }
 
