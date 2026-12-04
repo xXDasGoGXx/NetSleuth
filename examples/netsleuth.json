@@ -1,0 +1,29 @@
+{
+  "name": "home network",
+  "listen": "0.0.0.0:8788",
+  "state_dir": "/var/lib/netsleuth",
+  "interval": "5m",
+  "seeds": ["192.168.1.1"],
+  "discover_ranges": ["192.168.1.0/24"],
+  "credentials": [
+    {
+      "name": "readonly-v3",
+      "version": "3",
+      "user": "netsleuth",
+      "auth_proto": "SHA",
+      "auth_pass_env": "NETSLEUTH_SNMP_AUTH",
+      "priv_proto": "AES",
+      "priv_pass_env": "NETSLEUTH_SNMP_PRIV"
+    }
+  ],
+  "dns_server": "",
+  "labels": {
+    "00:11:22:33:44:55": "Living room TV"
+  },
+  "alerts": {
+    "email_to": "",
+    "smtp": "",
+    "new_nodes": false,
+    "max_per_hour": 6
+  }
+}

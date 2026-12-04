@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race ./...
+      - name: Web JS syntax
+        run: node --check cmd/netsleuth/web/app.js
+
+  net-snmp-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - name: Install net-snmp
+        run: sudo apt-get update && sudo apt-get install -y snmp snmpd && sudo systemctl stop snmpd || true
+      - name: Build
+        run: go build -o /tmp/netsleuth ./cmd/netsleuth
+      - name: Real snmpd, SNMPv3 authPriv
+        run: scripts/snmpd-smoke.sh /tmp/netsleuth
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t netsleuth:ci --build-arg VERSION=ci --build-arg REVISION=${{ github.sha }} .
+      - name: Image runs, has net-snmp and the IEEE list, runs as non-root
+        run: |
+          docker run --rm netsleuth:ci version
+          docker run --rm --entrypoint sh netsleuth:ci -c 'command -v snmpbulkwalk && test -s /usr/share/ieee-data/oui.csv && test "$(id -u)" = 10001'
+      - name: Demo serves the UI
+        run: |
+          docker run -d --name demo -p 127.0.0.1:18799:18799 netsleuth:ci demo -listen 0.0.0.0:18799
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:18799/api/summary && break; sleep 1; done
+          curl -fs http://127.0.0.1:18799/api/summary | grep -q '"devices_up":2'
+          curl -fs http://127.0.0.1:18799/ | grep -q app.js
+          docker rm -f demo
