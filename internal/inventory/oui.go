@@ -72,12 +72,24 @@ func (o *OUI) Len() int {
 	return len(o.m)
 }
 
+// virtualPrefixes are locally administered prefixes that hypervisors and
+// container engines use for their guests: not a phone's private address.
+var virtualPrefixes = map[string]string{
+	"525400": "QEMU/KVM virtual machine",
+	"0242":   "Docker container",
+}
+
 // Lookup returns the maker and whether the MAC is locally administered
 // (a "private"/randomized address as phones and laptops use per network).
 func (o *OUI) Lookup(mac string) (string, bool) {
 	h := strings.ToUpper(strings.ReplaceAll(mac, ":", ""))
 	if len(h) != 12 {
 		return "", false
+	}
+	for p, v := range virtualPrefixes {
+		if strings.HasPrefix(h, p) {
+			return v, false
+		}
 	}
 	random := false
 	if b := h[1]; b == '2' || b == '6' || b == 'A' || b == 'E' {

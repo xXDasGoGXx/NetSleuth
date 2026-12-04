@@ -40,7 +40,8 @@ const nodeLink = (n) => `<a class="mono" href="#/node/${enc(n.mac)}">${esc(n.mac
 const devLink = (id) => `<a href="#/device/${enc(id)}">${esc(id)}</a>`;
 function vendorOf(n) {
   if (n.randomized) return '<span class="muted">private address</span>';
-  return esc(n.vendor || '') || '<span class="muted">unknown</span>';
+  const v = esc(n.vendor || '') || '<span class="muted">unknown</span>';
+  return n.kind && !n.label ? v + `<div class="small muted">probably ${esc(n.kind)}</div>` : v;
 }
 function whereOf(n) {
   let s = devLink(n.location.device) + ' ' + esc(n.location.port);

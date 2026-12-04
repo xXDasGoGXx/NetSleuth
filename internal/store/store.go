@@ -253,6 +253,7 @@ func (s *Store) Apply(r Run) []model.Event {
 		}
 		n.OtherIPs = o.OtherIPs
 		n.Vendor, n.Randomized = o.Vendor, o.Randomized
+		n.Kind = inventory.Kind(o.Vendor, o.Randomized)
 		n.UplinkOnly = o.UplinkOnly
 		n.ARPOnly = o.ARPOnly && (n.ARPOnly || n.Location.Device == loc.Device && n.Location.Port == loc.Port)
 		n.PortNodes = o.PortNodes

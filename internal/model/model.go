@@ -104,6 +104,7 @@ type Location struct {
 type Node struct {
 	MAC        string    `json:"mac"`
 	Vendor     string    `json:"vendor,omitempty"`
+	Kind       string    `json:"kind,omitempty"`       // a guess from the maker: "thermostat", "Echo, Fire TV or Kindle"
 	Randomized bool      `json:"randomized,omitempty"` // locally administered MAC (phones' private addresses)
 	IP         string    `json:"ip,omitempty"`
 	Name       string    `json:"name,omitempty"`  // reverse DNS or the owner's label

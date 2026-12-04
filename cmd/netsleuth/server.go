@@ -313,7 +313,7 @@ func matchNode(n *model.Node, q string) bool {
 	if m := normMAC(q); m != "" && strings.Contains(n.MAC, m) {
 		return true
 	}
-	hay := strings.ToLower(strings.Join([]string{n.MAC, n.IP, n.Name, n.Vendor, n.Location.Device, n.Location.Port,
+	hay := strings.ToLower(strings.Join([]string{n.MAC, n.IP, n.Name, n.Vendor, n.Kind, n.Location.Device, n.Location.Port,
 		"vlan " + strconv.Itoa(n.Location.VLAN), strings.Join(n.OtherIPs, " ")}, " "))
 	for _, word := range strings.Fields(ql) {
 		if !strings.Contains(hay, word) {

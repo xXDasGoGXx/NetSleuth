@@ -74,6 +74,12 @@ func TestOUI(t *testing.T) {
 	if _, r := o.Lookup("02:00:00:00:00:01"); !r {
 		t.Error("locally administered not flagged")
 	}
+	if v, r := o.Lookup("52:54:00:e6:68:35"); v != "QEMU/KVM virtual machine" || r {
+		t.Errorf("KVM guest: %q %v", v, r)
+	}
+	if Kind("Amazon", false) == "" || Kind("Unknown maker", false) != "" || Kind("", true) == "" {
+		t.Error("kind hints")
+	}
 	o.Add("00:11:22:3", "Long block")
 	if v, _ := o.Lookup("00:11:22:33:44:55"); v != "Long block" {
 		t.Errorf("MA-M: %q", v)
