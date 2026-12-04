@@ -53,6 +53,8 @@ services:
       - ./data:/var/lib/netsleuth
 ```
 
+The config can also be given inline as the environment variable `NETSLEUTH_CONFIG_JSON` (the JSON itself), which suits a container with a read-only filesystem.
+
 Check a credential before the first run: `docker compose run --rm netsleuth snmp-test 192.168.1.1`.
 
 ### Configuration

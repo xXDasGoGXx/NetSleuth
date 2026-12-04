@@ -39,3 +39,13 @@ func TestErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestParseFromEnvJSON(t *testing.T) {
+	c, err := Parse([]byte(`{"seeds":["10.0.0.1"],"credentials":[{"name":"c","version":"2c","community_env":"Y"}]}`), EnvJSON, env(map[string]string{"Y": "y"}))
+	if err != nil || c.Creds[0].Community != "y" {
+		t.Fatalf("%v %+v", err, c)
+	}
+	if _, err := Parse([]byte(`{"bogus":1}`), EnvJSON, env(nil)); err == nil || !strings.Contains(err.Error(), EnvJSON) {
+		t.Fatalf("error should name the variable: %v", err)
+	}
+}

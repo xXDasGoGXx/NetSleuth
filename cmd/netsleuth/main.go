@@ -52,7 +52,8 @@ Usage:
   netsleuth demo [-listen ADDR]              serve a made-up network to try the web UI
   netsleuth version
 
-The config file defaults to $NETSLEUTH_CONFIG or /etc/netsleuth/netsleuth.json.
+The config comes from $NETSLEUTH_CONFIG_JSON (the JSON itself) when set and no -config is given;
+otherwise from the file $NETSLEUTH_CONFIG or /etc/netsleuth/netsleuth.json.
 `
 
 func main() {
@@ -85,7 +86,15 @@ func main() {
 	}
 	cfgPath := fs.String("config", def, "config file")
 	_ = fs.Parse(flagsFirst(args))
-	cfg, err := config.Load(*cfgPath, nil)
+	explicit := false
+	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "config" })
+	var cfg *config.Config
+	var err error
+	if js := os.Getenv(config.EnvJSON); js != "" && !explicit {
+		cfg, err = config.Parse([]byte(js), config.EnvJSON, nil)
+	} else {
+		cfg, err = config.Load(*cfgPath, nil)
+	}
 	if err != nil {
 		fatal(err)
 	}

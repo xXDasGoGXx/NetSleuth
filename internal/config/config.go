@@ -70,11 +70,23 @@ func Load(path string, getenv func(string) string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(b, path, getenv)
+}
+
+// EnvJSON names the environment variable that may hold the whole config
+// (handy in a compose file whose container has a read-only filesystem).
+const EnvJSON = "NETSLEUTH_CONFIG_JSON"
+
+// Parse reads a config from JSON bytes; source names it in error messages.
+func Parse(b []byte, source string, getenv func(string) string) (*Config, error) {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
 	var f File
 	dec := json.NewDecoder(strings.NewReader(string(b)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", source, err)
 	}
 	return build(f, getenv)
 }

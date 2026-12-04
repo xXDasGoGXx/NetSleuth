@@ -53,6 +53,17 @@ jobs:
         run: |
           docker run --rm netsleuth:ci version
           docker run --rm --entrypoint sh netsleuth:ci -c 'command -v snmpbulkwalk && test -s /usr/share/ieee-data/oui.csv && test "$(id -u)" = 10001'
+      - name: Serves read-only with the config in NETSLEUTH_CONFIG_JSON (as on OMV)
+        run: |
+          docker run -d --name ro --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL \
+            --security-opt no-new-privileges:true -p 127.0.0.1:18788:8788 -e C=public \
+            -e NETSLEUTH_CONFIG_JSON='{"listen":"0.0.0.0:8788","seeds":["192.0.2.1"],"snmp_timeout":"1s","dns_server":"off","credentials":[{"name":"c","version":"2c","community_env":"C"}]}' \
+            -v ns-data:/var/lib/netsleuth netsleuth:ci
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:18788/healthz && break; sleep 1; done
+          curl -fs http://127.0.0.1:18788/api/about | grep -q '"version"'
+          docker exec ro netsleuth healthcheck
+          docker logs ro
+          docker rm -f ro
       - name: Demo serves the UI
         run: |
           docker run -d --name demo -p 127.0.0.1:18799:18799 netsleuth:ci demo -listen 0.0.0.0:18799
