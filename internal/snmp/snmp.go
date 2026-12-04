@@ -282,7 +282,7 @@ func (r Runner) run(ctx context.Context, tool string, cred Credential, vctx stri
 		switch {
 		case strings.Contains(low, "timeout") || strings.Contains(low, "no response"):
 			return vals, ErrTimeout
-		case strings.Contains(low, "unknown context"):
+		case strings.Contains(low, "unknown context") || strings.Contains(low, "bad context"):
 			return vals, fmt.Errorf("%w: %s", ErrNoContext, firstLine(stderr))
 		case strings.Contains(low, "authentication") || strings.Contains(low, "unknown user") ||
 			strings.Contains(low, "decryption") || strings.Contains(low, "unknown security name") ||

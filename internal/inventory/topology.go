@@ -56,7 +56,7 @@ func Topology(devs []*model.Device, obs []Observation) Map {
 		}
 		return 0
 	}
-	type key struct{ a, b string }
+	type key struct{ a, ap, b, bp string }
 	seen := map[key]int{}
 	for _, d := range devs {
 		for _, n := range d.Neighbors {
@@ -68,17 +68,18 @@ func Topology(devs []*model.Device, obs []Observation) Map {
 				m.Nodes = append(m.Nodes, MapNode{ID: b, Kind: "neighbor", Label: b, Detail: n.RemoteModel})
 				known[b] = true
 			}
+			lp, rp := model.ShortPort(n.LocalPort), model.ShortPort(n.RemotePort)
 			// The same cable as seen from the other end?
-			if i, ok := seen[key{b, d.ID}]; ok && m.Links[i].BPort == n.LocalPort {
+			if i, ok := seen[key{b, rp, d.ID, lp}]; ok {
 				if !strings.Contains(m.Links[i].Via, n.Protocol) {
 					m.Links[i].Via += "+" + n.Protocol
 				}
 				continue
 			}
-			if i, ok := seen[key{d.ID, b}]; ok && m.Links[i].APort == n.LocalPort {
+			if _, ok := seen[key{d.ID, lp, b, rp}]; ok {
 				continue
 			}
-			seen[key{d.ID, b}] = len(m.Links)
+			seen[key{d.ID, lp, b, rp}] = len(m.Links)
 			m.Links = append(m.Links, model.Link{A: d.ID, APort: n.LocalPort, B: b, BPort: n.RemotePort,
 				Via: n.Protocol, Speed: speed(d, n.LocalIfIndex), Polled: polled})
 		}

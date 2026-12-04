@@ -198,3 +198,19 @@ func keys(m map[string]*model.Device) []string {
 	}
 	return k
 }
+
+func TestARPOnlyThenPortIsNotAMove(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	mac := "62:7d:1c:01:2a:ee"
+	d := []*model.Device{{ID: "sw", Address: "10.0.0.1", Reachable: true}}
+	s.Apply(Run{Time: t0, Devices: d, Obs: []inventory.Observation{{MAC: mac, ARPOnly: true, Location: model.Location{Device: "sw", Port: "Vl8"}}}})
+	ev := s.Apply(Run{Time: t0.Add(5 * time.Minute), Devices: d, Obs: []inventory.Observation{{MAC: mac, Location: model.Location{Device: "sw", Port: "Te4/0/47", VLAN: 8}}}})
+	if strings.Contains(kinds(ev), "node_moved") {
+		t.Fatalf("first real port after ARP-only placement is not a move: %v", ev)
+	}
+	ev = s.Apply(Run{Time: t0.Add(10 * time.Minute), Devices: d, Obs: []inventory.Observation{{MAC: mac, Location: model.Location{Device: "sw", Port: "Te4/0/48", VLAN: 8}}}})
+	if !strings.Contains(kinds(ev), "node_moved") {
+		t.Fatalf("a real move must still count: %v", ev)
+	}
+}

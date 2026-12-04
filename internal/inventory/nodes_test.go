@@ -112,3 +112,21 @@ func TestTopology(t *testing.T) {
 		t.Errorf("WiFi clients should hang off the AP: %+v", m.Links)
 	}
 }
+
+func TestTopologyTwoCablesBetweenTheSameDevices(t *testing.T) {
+	core := &model.Device{ID: "core", Address: "192.168.99.1", Reachable: true, Neighbors: []model.Neighbor{
+		{Protocol: "cdp", LocalPort: "Gi4/0/1", RemoteName: "rtr", RemotePort: "Gi0/1/0", RemoteAddr: "10.0.8.2"},
+		{Protocol: "cdp", LocalPort: "Gi4/0/17", RemoteName: "rtr", RemotePort: "Gi0/1/7", RemoteAddr: "192.168.99.2"},
+	}}
+	rtr := &model.Device{ID: "rtr", Address: "10.0.8.2", Reachable: true, Neighbors: []model.Neighbor{
+		{Protocol: "cdp", LocalPort: "Gi0/1/0", RemoteName: "core", RemotePort: "GigabitEthernet4/0/1", RemoteAddr: "192.168.99.1"},
+		{Protocol: "lldp", LocalPort: "Gi0/1/7", RemoteName: "core", RemotePort: "Gi4/0/17", RemoteAddr: "192.168.99.1"},
+	}}
+	m := Topology([]*model.Device{core, rtr}, nil)
+	if len(m.Links) != 2 {
+		t.Fatalf("want 2 cables, got %+v", m.Links)
+	}
+	if m.Links[1].Via != "cdp+lldp" {
+		t.Errorf("second cable seen by both protocols: %+v", m.Links[1])
+	}
+}

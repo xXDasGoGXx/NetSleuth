@@ -118,6 +118,7 @@ type Node struct {
 	PortNodes  int       `json:"port_nodes,omitempty"`
 	OtherIPs   []string  `json:"other_ips,omitempty"` // further IPs on the same MAC right now
 	UplinkOnly bool      `json:"uplink_only,omitempty"`
+	ARPOnly    bool      `json:"arp_only,omitempty"` // placed by a router's ARP entry, no switch port known
 }
 
 // Change is one step in a node's history.

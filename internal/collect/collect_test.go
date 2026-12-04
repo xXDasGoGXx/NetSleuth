@@ -85,3 +85,20 @@ func TestHelpers(t *testing.T) {
 		t.Error("software")
 	}
 }
+
+func TestRouterWithoutVLANContexts(t *testing.T) {
+	n := fake.New()
+	a := n.Add("10.0.8.2", "")
+	a.Switch("isr", "Cisco IOS Software [IOSXE], ISR Software, Version 17.18.4", ".1.3.6.1.4.1.9.1.2556", 100, "C1111", "FGL1", []fake.Port{
+		{Index: 1, Name: "Gi0/1/0", Type: 6, Speed: 1000, Up: true}})
+	a.Int("", "1.3.6.1.4.1.9.9.46.1.3.1.1.2.1.1", 1) // VLAN 1 listed, but no vlan-1 context answers
+	a.Int("", "1.3.6.1.2.1.17.1.4.1.2.5", 1)         // default-context bridge port 5 -> ifIndex 1
+	a.Int("", "1.3.6.1.2.1.17.4.3.1.2."+fake.MACIndex("aa:bb:cc:00:00:01"), 5)
+	d := Collector{SNMP: n}.Collect(context.Background(), "10.0.8.2", []snmp.Credential{{Name: "x", Version: "2c", Community: "c"}})
+	if len(d.FDB) != 1 || d.FDB[0].IfIndex != 1 {
+		t.Errorf("default-context MAC table: %+v", d.FDB)
+	}
+	if len(d.Problems) != 0 {
+		t.Errorf("a router without VLAN contexts is not a problem: %v", d.Problems)
+	}
+}

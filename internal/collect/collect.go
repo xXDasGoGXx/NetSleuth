@@ -424,6 +424,13 @@ func dupCDP(list []model.Neighbor, n model.Neighbor) bool {
 	return false
 }
 
+// isSwitch: a Catalyst or other device that says it is a switch (a router
+// without per-VLAN bridge tables is normal and not worth a warning).
+func isSwitch(d *model.Device) bool {
+	l := strings.ToLower(d.Descr + " " + d.Model)
+	return strings.Contains(l, "switch") || strings.Contains(l, "catalyst") || strings.Contains(l, "ws-c")
+}
+
 func firstLine(s string) string {
 	s = strings.TrimSpace(s)
 	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
@@ -529,6 +536,24 @@ func (c Collector) vlansAndFDB(ctx context.Context, d *model.Device, walk walkFn
 		return m
 	}
 
+	defaultContext := func() {
+		bp := bridgePorts("")
+		if len(bp) == 0 {
+			return
+		}
+		q := snmp.Column(walk("MAC table (Q-BRIDGE)", oidQTpFdbPort, ""), oidQTpFdbPort)
+		if len(q) > 0 {
+			addFDB(0, bp, q, nil, true)
+		} else {
+			addFDB(0, bp, snmp.Column(walk("MAC table", oidTpFdbPort, ""), oidTpFdbPort),
+				snmp.Column(walk("MAC table status", oidTpFdbStatus, ""), oidTpFdbStatus), false)
+		}
+		for idx, v := range snmp.Column(walk("port VLANs", oidQPvid, ""), oidQPvid) {
+			if ifi, ok := bp[idx]; ok {
+				setVLAN(ifi, int(v.Int()), false)
+			}
+		}
+	}
 	if cisco && len(vlans) > 0 {
 		max := c.MaxVLANs
 		if max <= 0 {
@@ -555,25 +580,15 @@ func (c Collector) vlansAndFDB(ctx context.Context, d *model.Device, walk walkFn
 			addFDB(v, bp, snmp.Column(walk("MAC table", oidTpFdbPort, vctx), oidTpFdbPort),
 				snmp.Column(walk("MAC table status", oidTpFdbStatus, vctx), oidTpFdbStatus), false)
 		}
-		if failed > 0 && len(d.FDB) == 0 && len(bridgePorts("")) > 0 {
+		if len(d.FDB) == 0 {
+			// Routers with a few switch ports (ISR) keep one table in the default context.
+			defaultContext()
+		}
+		if failed > 0 && len(d.FDB) == 0 && isSwitch(d) {
 			d.Problems = append(d.Problems, "MAC table: the switch refused the per-VLAN context; the SNMP group needs `context vlan- match prefix`")
 		}
 	} else {
-		bp := bridgePorts("")
-		if len(bp) > 0 {
-			q := snmp.Column(walk("MAC table (Q-BRIDGE)", oidQTpFdbPort, ""), oidQTpFdbPort)
-			if len(q) > 0 {
-				addFDB(0, bp, q, nil, true)
-			} else {
-				addFDB(0, bp, snmp.Column(walk("MAC table", oidTpFdbPort, ""), oidTpFdbPort),
-					snmp.Column(walk("MAC table status", oidTpFdbStatus, ""), oidTpFdbStatus), false)
-			}
-			for idx, v := range snmp.Column(walk("port VLANs", oidQPvid, ""), oidQPvid) {
-				if ifi, ok := bp[idx]; ok {
-					setVLAN(ifi, int(v.Int()), false)
-				}
-			}
-		}
+		defaultContext()
 	}
 	_ = ix
 	sort.Slice(d.FDB, func(i, j int) bool {
