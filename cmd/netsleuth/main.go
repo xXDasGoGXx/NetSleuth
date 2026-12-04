@@ -193,6 +193,9 @@ func serve(ctx context.Context, cfg *config.Config) {
 	if d := cfg.AlertCfg.Destinations(); len(d) > 0 {
 		dest = strings.Join(d, ", ")
 	}
+	for _, sk := range cfg.Skipped {
+		log.Print(sk)
+	}
 	log.Printf("NetSleuth %s (%s) listening on http://%s; every %s from %s; alerts: %s; %d OUI entries",
 		version, shortRev(), cfg.Listen, cfg.IntervalDur, strings.Join(cfg.Seeds, ", "), dest, e.oui.Len())
 	go e.Loop(ctx)

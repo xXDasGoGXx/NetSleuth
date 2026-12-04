@@ -80,7 +80,7 @@ func TestAPI(t *testing.T) {
 		t.Errorf("missing device: %d", code)
 	}
 	_, body, _ = get(t, h, "/api/map")
-	if !strings.Contains(body, `"rtr.home.lan"`) || !strings.Contains(body, `group:core:Te4/0/47`) {
+	if !strings.Contains(body, `"rtr"`) || !strings.Contains(body, `group:core:Te4/0/47`) {
 		t.Errorf("map: %s", body)
 	}
 	_, body, _ = get(t, h, "/api/reports")

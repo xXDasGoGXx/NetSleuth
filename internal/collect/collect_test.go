@@ -49,6 +49,9 @@ func TestCollectCore(t *testing.T) {
 		t.Fatalf("neighbors: %+v", d.Neighbors)
 	}
 	r := d.Neighbors[0]
+	if rd := (Collector{SNMP: n}).Collect(context.Background(), "10.0.8.2", creds); rd.ID != "rtr" || rd.Name != "rtr.home.lan" {
+		t.Errorf("router id should be the short name: %q / %q", rd.ID, rd.Name)
+	}
 	if r.Protocol != "cdp" || r.RemoteName != "rtr" || r.RemoteAddr != "10.0.8.2" || r.LocalPort != "Gi4/0/1" || r.RemotePort != "Gi0/1/0" {
 		t.Errorf("cdp: %+v", r)
 	}

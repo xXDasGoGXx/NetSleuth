@@ -144,7 +144,10 @@ func (s *Store) Apply(r Run) []model.Event {
 	defer s.mu.Unlock()
 	st := s.st
 	now := r.Time.UTC()
-	first := st.Runs == 0
+	// "First" until a run has found something: a first run that reached no
+	// device (no SNMP login yet) must not turn the next one into 40 alerts.
+	first := len(st.Nodes) == 0 && !anyReachable(st.Devices)
+	st.adopt(r.Devices)
 	var ev []model.Event
 	emit := func(sev, kind, subj, format string, a ...any) {
 		ev = append(ev, model.Event{Time: now, Severity: sev, Kind: kind, Subject: subj, Summary: fmt.Sprintf(format, a...)})
@@ -290,6 +293,61 @@ func (s *Store) Apply(r Run) []model.Event {
 		st.Events = st.Events[len(st.Events)-maxEvents:]
 	}
 	return ev
+}
+
+func anyReachable(m map[string]*model.Device) bool {
+	for _, d := range m {
+		if d.Reachable {
+			return true
+		}
+	}
+	return false
+}
+
+// adopt keeps one entry per device address. A device can change its key: a
+// run before the SNMP login existed stored it under its address, and 0.1.2
+// shortened "rtr.example.org" to "rtr". The new key takes over the old
+// entry's history (quietly: it is not a new device) and the old keys go.
+func (st *State) adopt(run []*model.Device) {
+	inRun := map[string]bool{}
+	for _, d := range run {
+		inRun[d.ID] = true
+	}
+	for _, d := range run {
+		if !d.Reachable {
+			continue
+		}
+		var best string
+		for id, o := range st.Devices {
+			if id == d.ID || inRun[id] || o.Address != d.Address {
+				continue
+			}
+			if best == "" || (o.Reachable && !st.Devices[best].Reachable) {
+				best = id
+			}
+		}
+		if best == "" {
+			continue
+		}
+		if _, ok := st.Devices[d.ID]; !ok {
+			st.Devices[d.ID] = st.Devices[best]
+			st.Devices[d.ID].ID = d.ID
+			if m := st.Meta[best]; m != nil && st.Meta[d.ID] == nil {
+				st.Meta[d.ID] = m
+			}
+		}
+		for id, o := range st.Devices {
+			if id != d.ID && !inRun[id] && o.Address == d.Address {
+				delete(st.Devices, id)
+				delete(st.Meta, id)
+			}
+		}
+		for _, n := range st.Nodes {
+			if n.Location.Device == best {
+				n.Location.Device = d.ID
+			}
+		}
+	}
 }
 
 func portEvents(d *model.Device, meta *DevMeta, compare bool, emit func(sev, kind, subj, format string, a ...any)) {

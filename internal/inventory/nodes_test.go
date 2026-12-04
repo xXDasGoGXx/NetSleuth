@@ -90,7 +90,7 @@ func TestTopology(t *testing.T) {
 			continue
 		}
 		devLinks++
-		if l.A == "core" && l.B == "rtr.home.lan" && (l.APort != "Gi4/0/1" || l.BPort != "Gi0/1/0" || !l.Polled || l.Speed != 1000) {
+		if l.A == "core" && l.B == "rtr" && (l.APort != "Gi4/0/1" || l.BPort != "Gi0/1/0" || !l.Polled || l.Speed != 1000) {
 			t.Errorf("core-rtr link: %+v", l)
 		}
 	}

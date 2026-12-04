@@ -25,6 +25,9 @@ type Credential struct {
 	AuthPassEnv  string `json:"auth_pass_env,omitempty"`
 	PrivProto    string `json:"priv_proto,omitempty"`
 	PrivPassEnv  string `json:"priv_pass_env,omitempty"`
+	// Optional: skip this credential (with a note) while its variables are
+	// not set, instead of refusing to start. For a device added later.
+	Optional bool `json:"optional,omitempty"`
 }
 
 type Alerts struct {
@@ -57,6 +60,7 @@ type Config struct {
 	Timeout     time.Duration
 	Ranges      []*net.IPNet
 	Creds       []snmp.Credential
+	Skipped     []string // optional credentials left out, and why
 	AlertCfg    alerts.Config
 	ExcludeSet  map[string]bool
 	LabelsByMAC map[string]string
@@ -159,6 +163,18 @@ func build(f File, getenv func(string) string) (*Config, error) {
 			}
 			return v, nil
 		}
+		if cr.Optional {
+			var missing []string
+			for _, e := range []string{cr.CommunityEnv, cr.AuthPassEnv, cr.PrivPassEnv} {
+				if e != "" && getenv(e) == "" {
+					missing = append(missing, e)
+				}
+			}
+			if len(missing) > 0 {
+				c.Skipped = append(c.Skipped, fmt.Sprintf("credential %q skipped: %s not set", cr.Name, strings.Join(missing, ", ")))
+				continue
+			}
+		}
 		sc := snmp.Credential{Name: cr.Name, Version: cr.Version, User: cr.User, AuthProto: cr.AuthProto, PrivProto: cr.PrivProto}
 		if sc.Community, err = env("community_env", cr.CommunityEnv); err != nil {
 			return nil, err
@@ -173,6 +189,9 @@ func build(f File, getenv func(string) string) (*Config, error) {
 			return nil, err
 		}
 		c.Creds = append(c.Creds, sc)
+	}
+	if len(c.Creds) == 0 {
+		return nil, errors.New("credentials: none usable (" + strings.Join(c.Skipped, "; ") + ")")
 	}
 	c.AlertCfg = c.Alerts.Config
 	c.AlertCfg.SMTPUser = getenv(c.Alerts.SMTPUserEnv)

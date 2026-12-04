@@ -99,7 +99,7 @@ func TestHistoryAndEvents(t *testing.T) {
 		}
 	}
 	var rtr *model.Device
-	s.Read(func(st *State) { rtr = st.Devices["rtr.home.lan"] })
+	s.Read(func(st *State) { rtr = st.Devices["rtr"] })
 	if rtr == nil || rtr.Reachable || rtr.Model != "C1111-8PLTEEA" {
 		t.Errorf("unreachable device keeps its last inventory: %+v", rtr)
 	}
@@ -149,4 +149,52 @@ func TestFreePorts(t *testing.T) {
 	if len(r.FreePorts) != 1 || r.FreePorts[0].Port != "Gi1" || r.PortsTotal != 3 || r.PortsUp != 1 {
 		t.Errorf("%+v", r.FreePorts)
 	}
+}
+
+func TestFirstWorkingRunAfterFailedOne(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	n := fake.HomeLab()
+	n.Agents["192.168.99.1"].Down = true
+	n.Agents["10.0.8.2"].Down = true
+	runOnce(t, s, n, t0) // no SNMP login yet: both stored by address
+	ev := runOnce(t, s, fake.HomeLab(), t0.Add(5*time.Minute))
+	if got := kinds(ev); got != "inventory" {
+		t.Errorf("first working run should be one summary, got %s", got)
+	}
+	s.Read(func(st *State) {
+		if len(st.Devices) != 2 || st.Devices["core"] == nil || st.Devices["rtr"] == nil {
+			t.Errorf("leftover address entries: %v", keys(st.Devices))
+		}
+	})
+}
+
+func TestRenamedDeviceKeepsItsHistory(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	runOnce(t, s, fake.HomeLab(), t0)
+	// As 0.1.1 stored it: the router under its full name.
+	s.mu.Lock()
+	s.st.Devices["rtr.home.lan"] = s.st.Devices["rtr"]
+	s.st.Meta["rtr.home.lan"] = s.st.Meta["rtr"]
+	delete(s.st.Devices, "rtr")
+	delete(s.st.Meta, "rtr")
+	s.mu.Unlock()
+	ev := runOnce(t, s, fake.HomeLab(), t0.Add(5*time.Minute))
+	if got := kinds(ev); strings.Contains(got, "new_device") || strings.Contains(got, "device_up") {
+		t.Errorf("rename should be quiet: %s", got)
+	}
+	s.Read(func(st *State) {
+		if st.Devices["rtr.home.lan"] != nil || st.Devices["rtr"] == nil || !st.Meta["rtr"].FirstSeen.Equal(t0) {
+			t.Errorf("devices %v, meta %+v", keys(st.Devices), st.Meta["rtr"])
+		}
+	})
+}
+
+func keys(m map[string]*model.Device) []string {
+	var k []string
+	for id := range m {
+		k = append(k, id)
+	}
+	return k
 }

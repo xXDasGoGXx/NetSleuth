@@ -49,3 +49,19 @@ func TestParseFromEnvJSON(t *testing.T) {
 		t.Fatalf("error should name the variable: %v", err)
 	}
 }
+
+func TestOptionalCredential(t *testing.T) {
+	js := `{"seeds":["10.0.0.1"],"credentials":[{"name":"a","version":"2c","community_env":"Y"},
+		{"name":"fpr","version":"3","user":"u","auth_pass_env":"FA","priv_pass_env":"FP","optional":true}]}`
+	c, err := Parse([]byte(js), "t", env(map[string]string{"Y": "y"}))
+	if err != nil || len(c.Creds) != 1 || len(c.Skipped) != 1 || !strings.Contains(c.Skipped[0], "FA, FP not set") {
+		t.Fatalf("%v %+v", err, c)
+	}
+	c, err = Parse([]byte(js), "t", env(map[string]string{"Y": "y", "FA": "a", "FP": "p"}))
+	if err != nil || len(c.Creds) != 2 {
+		t.Fatalf("both set: %v", err)
+	}
+	if _, err := Parse([]byte(`{"seeds":["10.0.0.1"],"credentials":[{"name":"o","version":"2c","community_env":"Z","optional":true}]}`), "t", env(nil)); err == nil {
+		t.Fatal("no usable credential accepted")
+	}
+}

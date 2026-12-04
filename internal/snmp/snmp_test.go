@@ -2,6 +2,7 @@ package snmp
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,13 +107,13 @@ func TestCredentialConfNeverOnCommandLine(t *testing.T) {
 func TestErrors(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "snmpget"), []byte("#!/bin/sh\necho 'Timeout: No Response from 192.0.2.1' >&2\nexit 1\n"), 0o755)
-	os.WriteFile(filepath.Join(dir, "snmpbulkwalk"), []byte("#!/bin/sh\necho 'snmpbulkwalk: Authentication failure (incorrect password, community or key)' >&2\nexit 1\n"), 0o755)
+	os.WriteFile(filepath.Join(dir, "snmpbulkwalk"), []byte("#!/bin/sh\necho 'snmpbulkwalk: Created directory: /tmp/x/cert_indexes' >&2\necho 'snmpbulkwalk: Authentication failure (incorrect password, community or key)' >&2\nexit 1\n"), 0o755)
 	r := Runner{Bin: dir}
 	c := Credential{Name: "c", Version: "2c", Community: "x"}
 	if _, err := r.Get(context.Background(), "h", c, "1.3"); err != ErrTimeout {
 		t.Errorf("timeout: %v", err)
 	}
-	if _, err := r.Walk(context.Background(), "h", c, "", "1.3"); err != ErrAuth {
+	if _, err := r.Walk(context.Background(), "h", c, "", "1.3"); !errors.Is(err, ErrAuth) || !strings.Contains(err.Error(), "incorrect password") {
 		t.Errorf("auth: %v", err)
 	}
 }

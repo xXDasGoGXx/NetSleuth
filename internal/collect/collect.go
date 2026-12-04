@@ -111,13 +111,16 @@ func (c Collector) Collect(ctx context.Context, addr string, creds []snmp.Creden
 		}
 	}
 	if d.Name != "" {
-		d.ID = d.Name
+		d.ID = CleanName(d.Name) // "isrc1111.isrc1111.org" -> "isrc1111", as CDP names it
 	}
 	d.Vendor = VendorFromObjectID(d.ObjectID)
 	d.Software = SoftwareFromDescr(d.Descr)
 
 	walk := func(what, oid, vctx string) []snmp.Value {
 		vals, err := c.SNMP.Walk(ctx, addr, cred, vctx, oid)
+		if err != nil && vctx != "" && errors.Is(err, snmp.ErrNoContext) {
+			return vals
+		}
 		if err != nil {
 			d.Problems = append(d.Problems, fmt.Sprintf("%s: %v", what, err))
 		}
@@ -552,7 +555,7 @@ func (c Collector) vlansAndFDB(ctx context.Context, d *model.Device, walk walkFn
 			addFDB(v, bp, snmp.Column(walk("MAC table", oidTpFdbPort, vctx), oidTpFdbPort),
 				snmp.Column(walk("MAC table status", oidTpFdbStatus, vctx), oidTpFdbStatus), false)
 		}
-		if failed > 0 && len(d.FDB) == 0 {
+		if failed > 0 && len(d.FDB) == 0 && len(bridgePorts("")) > 0 {
 			d.Problems = append(d.Problems, "MAC table: the switch refused the per-VLAN context; the SNMP group needs `context vlan- match prefix`")
 		}
 	} else {

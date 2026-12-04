@@ -20,7 +20,7 @@ func TestRunFollowsNeighbours(t *testing.T) {
 		Credentials: []snmp.Credential{{Name: "bad", Version: "2c", Community: "x"}, {Name: "core", Version: "2c", Community: "y"}},
 	}
 	r := Run(context.Background(), collect.Collector{SNMP: n}, o)
-	if len(r.Devices) != 2 || r.Devices[0].ID != "core" || r.Devices[1].ID != "rtr.home.lan" {
+	if len(r.Devices) != 2 || r.Devices[0].ID != "core" || r.Devices[1].ID != "rtr" {
 		t.Fatalf("devices: %+v", r.Devices)
 	}
 	// The AP (192.168.8.2) is in range but has no SNMP: listed, not a device.

@@ -63,7 +63,7 @@ Check a credential before the first run: `docker compose run --rm netsleuth snmp
 |---|---|
 | `seeds` | Addresses to start from (your core switch). `IP` or `IP:port`. |
 | `discover_ranges` | CIDRs a neighbour's management address must be in to be polled. Neighbours outside are listed under "Seen but not polled". |
-| `credentials` | Tried in order; the one that works is remembered per device. `version` `2c` (`community_env`) or `3` (`user`, `auth_proto`, `auth_pass_env`, `priv_proto`, `priv_pass_env`). |
+| `credentials` | Tried in order; the one that works is remembered per device. `version` `2c` (`community_env`) or `3` (`user`, `auth_proto`, `auth_pass_env`, `priv_proto`, `priv_pass_env`). `"optional": true` skips a credential while its variables are unset (for a device you add later) instead of refusing to start. |
 | `interval` | How often to discover (default `5m`, at least `1m`). |
 | `dns_server` | Where to look up names (`192.168.1.2:53`). Empty uses the system resolver; `off` disables lookups. |
 | `labels` | Your own names for MAC addresses: `{"00:11:22:33:44:55": "Living room TV"}`. |

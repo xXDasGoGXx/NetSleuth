@@ -212,6 +212,21 @@ func (r Runner) base() []string {
 
 var ErrTimeout = errors.New("no response from agent")
 var ErrAuth = errors.New("agent refused the credential")
+var ErrNoContext = errors.New("agent has no such SNMP context")
+
+// cleanStderr drops net-snmp's informational lines (it announces the
+// directories it creates under our private persistentDir).
+func cleanStderr(s string) string {
+	var keep []string
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || strings.Contains(l, "Created directory:") {
+			continue
+		}
+		keep = append(keep, l)
+	}
+	return strings.Join(keep, "\n")
+}
 
 // Walk returns every varbind under oid. A missing table returns no rows and
 // no error.
@@ -258,7 +273,7 @@ func (r Runner) run(ctx context.Context, tool string, cred Credential, vctx stri
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	runErr := cmd.Run()
 	vals, perr := Parse(out.Bytes())
-	stderr := strings.TrimSpace(errb.String())
+	stderr := cleanStderr(errb.String())
 	if cctx.Err() == context.DeadlineExceeded {
 		return vals, fmt.Errorf("%s %s: gave up after %s", tool, args[len(args)-1], dl)
 	}
@@ -267,10 +282,12 @@ func (r Runner) run(ctx context.Context, tool string, cred Credential, vctx stri
 		switch {
 		case strings.Contains(low, "timeout") || strings.Contains(low, "no response"):
 			return vals, ErrTimeout
+		case strings.Contains(low, "unknown context"):
+			return vals, fmt.Errorf("%w: %s", ErrNoContext, firstLine(stderr))
 		case strings.Contains(low, "authentication") || strings.Contains(low, "unknown user") ||
 			strings.Contains(low, "decryption") || strings.Contains(low, "unknown security name") ||
 			strings.Contains(low, "authorization"):
-			return vals, ErrAuth
+			return vals, fmt.Errorf("%w (%s)", ErrAuth, firstLine(stderr))
 		case runErr != nil && len(vals) == 0:
 			if stderr == "" {
 				stderr = runErr.Error()
