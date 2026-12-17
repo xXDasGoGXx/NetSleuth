@@ -38,7 +38,9 @@ func TestLocate(t *testing.T) {
 	if pc.Location.Device != "core" || pc.Location.Port != "Gi4/0/2" || pc.Location.VLAN != 1 || pc.Location.Shared || pc.UplinkOnly {
 		t.Errorf("pc: %+v", pc)
 	}
-	if pc.LocationEvidence != "single_edge" || pc.CandidateLocations != 1 { t.Errorf("PC evidence: %+v", pc) }
+	if pc.LocationEvidence != "single_edge" || pc.CandidateLocations != 1 {
+		t.Errorf("PC evidence: %+v", pc)
+	}
 	if pc.IP != "192.168.2.10" || pc.Vendor != "ASUSTek COMPUTER" {
 		t.Errorf("pc ip/vendor (ARP from the router): %+v", pc)
 	}
@@ -50,7 +52,9 @@ func TestLocate(t *testing.T) {
 	if !phone.Randomized || !phone.Location.Shared || phone.Via != "ap-living" || phone.PortNodes != 3 || phone.Location.Port != "Te4/0/47" {
 		t.Errorf("phone behind AP: %+v", phone)
 	}
-	if phone.LocationEvidence != "downstream" { t.Errorf("phone evidence: %+v", phone) }
+	if phone.LocationEvidence != "downstream" {
+		t.Errorf("phone evidence: %+v", phone)
+	}
 	if by["f0:9f:c2:00:00:04"].NeighborOf != "ap-living" {
 		t.Errorf("AP's own MAC: %+v", by["f0:9f:c2:00:00:04"])
 	}
@@ -143,7 +147,7 @@ func TestLocationEvidenceAmbiguousAndDeduplicated(t *testing.T) {
 	mac := "3c:7c:3f:00:00:02"
 	d := &model.Device{ID: "core", Reachable: true,
 		Interfaces: []model.Interface{{Index: 1, Name: "Gi1"}, {Index: 2, Name: "Gi2"}},
-		FDB: []model.FDBEntry{{MAC: mac, IfIndex: 1, VLAN: 2}, {MAC: mac, IfIndex: 1, VLAN: 2}}}
+		FDB:        []model.FDBEntry{{MAC: mac, IfIndex: 1, VLAN: 2}, {MAC: mac, IfIndex: 1, VLAN: 2}}}
 	rows := Locate([]*model.Device{d}, testOUI())
 	if len(rows) != 1 || rows[0].CandidateLocations != 1 || rows[0].LocationEvidence != "single_edge" {
 		t.Fatalf("duplicate evidence: %+v", rows)

@@ -23,9 +23,11 @@ type Observation struct {
 	ARPOnly    bool
 	Vendor     string
 	Randomized bool
-	LocationEvidence string // evidence for the preferred location, never a direct-attachment guarantee
-	CandidateLocations int // distinct device/port/VLAN observations
 	NeighborOf string // the MAC is the chassis of a neighbour (an AP) with this name
+
+	// Evidence for the preferred location, never a direct-attachment guarantee.
+	LocationEvidence   string
+	CandidateLocations int
 }
 
 // Locate finds every node's port from the MAC tables of all reachable devices.
@@ -178,7 +180,9 @@ func Locate(devs []*model.Device, oui *OUI) []Observation {
 		}
 		count := func(c []seen) int {
 			unique := map[seen]bool{}
-			for _, s := range c { unique[s] = true }
+			for _, s := range c {
+				unique[s] = true
+			}
 			return len(unique)
 		}
 		if len(edge) > 0 {
