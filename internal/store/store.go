@@ -230,6 +230,7 @@ func (s *Store) Apply(r Run) []model.Event {
 		} else {
 			gone := now.Sub(n.LastSeen) > 24*time.Hour
 			moved := !o.UplinkOnly && !n.UplinkOnly && !o.ARPOnly && !n.ARPOnly && !strings.HasPrefix(n.Location.Port, "Vl") &&
+				o.LocationEvidence != "ambiguous" && n.LocationEvidence != "ambiguous" &&
 				!sameSpot(n.Location, loc)
 			switch {
 			case moved:
@@ -257,6 +258,8 @@ func (s *Store) Apply(r Run) []model.Event {
 		n.UplinkOnly = o.UplinkOnly
 		n.ARPOnly = o.ARPOnly && (n.ARPOnly || n.Location.Device == loc.Device && n.Location.Port == loc.Port)
 		n.PortNodes = o.PortNodes
+		n.LocationEvidence = o.LocationEvidence
+		n.CandidateLocations = o.CandidateLocations
 		n.IsDevice = o.NeighborOf
 		n.Label = r.Labels[o.MAC]
 		switch {

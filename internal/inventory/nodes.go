@@ -23,6 +23,8 @@ type Observation struct {
 	ARPOnly    bool
 	Vendor     string
 	Randomized bool
+	LocationEvidence string // evidence for the preferred location, never a direct-attachment guarantee
+	CandidateLocations int // distinct device/port/VLAN observations
 	NeighborOf string // the MAC is the chassis of a neighbour (an AP) with this name
 }
 
@@ -124,12 +126,27 @@ func Locate(devs []*model.Device, oui *OUI) []Observation {
 	}
 
 	var out []Observation
-	add := func(mac string, s seen, uplinkOnly, arpOnly bool) {
+	add := func(mac string, s seen, uplinkOnly, arpOnly bool, candidates int) {
 		k := portKey{s.dev.ID, s.ifi}
 		o := Observation{MAC: mac, UplinkOnly: uplinkOnly, ARPOnly: arpOnly,
 			Location: model.Location{Device: s.dev.ID, Port: portName(s.dev, s.ifi), VLAN: s.vlan},
 			Via:      via[k], PortNodes: len(perPort[k]), NeighborOf: neighborMAC[mac]}
 		o.Location.Shared = o.PortNodes > 1 && !uplinkOnly
+		o.CandidateLocations = candidates
+		switch {
+		case arpOnly:
+			o.LocationEvidence = "arp_only"
+		case uplinkOnly:
+			o.LocationEvidence = "uplink_only"
+		case candidates > 1:
+			o.LocationEvidence = "ambiguous"
+		case o.Location.Port == "":
+			o.LocationEvidence = "unknown_port"
+		case o.Via != "" || o.Location.Shared:
+			o.LocationEvidence = "downstream"
+		default:
+			o.LocationEvidence = "single_edge"
+		}
 		if l := sortIPs(ips[mac]); len(l) > 0 {
 			o.IP, o.OtherIPs = l[0], l[1:]
 		}
@@ -152,14 +169,22 @@ func Locate(devs []*model.Device, oui *OUI) []Observation {
 				if c[i].dev.ID != c[j].dev.ID {
 					return c[i].dev.ID < c[j].dev.ID
 				}
-				return c[i].ifi < c[j].ifi
+				if c[i].ifi != c[j].ifi {
+					return c[i].ifi < c[j].ifi
+				}
+				return c[i].vlan < c[j].vlan
 			})
 			return c[0]
 		}
+		count := func(c []seen) int {
+			unique := map[seen]bool{}
+			for _, s := range c { unique[s] = true }
+			return len(unique)
+		}
 		if len(edge) > 0 {
-			add(mac, pick(edge), false, false)
+			add(mac, pick(edge), false, false, count(edge))
 		} else {
-			add(mac, pick(list), true, false)
+			add(mac, pick(list), true, false, count(list))
 		}
 	}
 	// Seen by a router or layer-3 switch but in no MAC table (a routed link,
@@ -168,7 +193,7 @@ func Locate(devs []*model.Device, oui *OUI) []Observation {
 		if _, ok := where[mac]; ok || own[mac] {
 			continue
 		}
-		add(mac, s, false, true)
+		add(mac, s, false, true, 0)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].MAC < out[j].MAC })
 	return out
