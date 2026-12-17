@@ -93,7 +93,7 @@ Each run, for every device:
 - **MAC address table:** BRIDGE-MIB, read per VLAN on Cisco through the `vlan-N` SNMPv3 context (or `community@N`), or Q-BRIDGE elsewhere.
 - **Neighbours:** CDP cache and LLDP remote tables, including LLDP management addresses.
 
-A MAC's location is the port where it is learned that is not a link to another polled device. When it shows up on several such ports, the one with the fewest MACs wins, which is the most specific port.
+A MAC’s preferred location is the port where it is learned that is not a link to another polled device. A single edge observation is evidence of a port, not proof of direct physical attachment. Shared/downstream, uplink-only, ARP-only, unknown-port and ambiguous observations are marked separately. Multiple qualifying device/port/VLAN observations are counted and the existing fewest-MAC heuristic chooses a deterministic preferred location; ambiguous observations do not generate definitive move alerts.
 
 Everything is read-only, and the web UI and API accept only GET. SNMP secrets go to net-snmp in a private `snmp.conf` (mode 0600) in a fresh temporary directory, never on a command line where `ps` could show them.
 
