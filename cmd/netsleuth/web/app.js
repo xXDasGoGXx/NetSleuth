@@ -47,6 +47,8 @@ function whereOf(n) {
   let s = devLink(n.location.device) + ' ' + esc(n.location.port);
   if (n.location.shared) s += ' ' + pill(n.port_nodes + ' on port');
   if (n.uplink_only) s += ' ' + pill('seen on uplink');
+  const evidence = {single_edge: 'single edge observation', downstream: 'downstream / shared', ambiguous: 'ambiguous: ' + n.candidate_locations + ' possible locations', arp_only: 'ARP only; port unverified', unknown_port: 'port unknown'};
+  if (evidence[n.location_evidence]) s += ' ' + pill(evidence[n.location_evidence]);
   return s;
 }
 function eventRow(e) {
