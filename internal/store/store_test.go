@@ -214,3 +214,42 @@ func TestARPOnlyThenPortIsNotAMove(t *testing.T) {
 		t.Fatalf("a real move must still count: %v", ev)
 	}
 }
+
+func TestInternalLinkErrorsMustPersist(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	t0 := time.Date(2026, 12, 25, 20, 0, 0, 0, time.UTC)
+	n := 0
+	run := func(internal, cable uint64) []model.Event {
+		n++
+		return s.Apply(Run{Time: t0.Add(time.Duration(n) * 5 * time.Minute), Devices: []*model.Device{{ID: "fpr1010", Address: "10.0.9.2", Reachable: true, Interfaces: []model.Interface{
+			{Index: 1, Name: "Internal-Data0/0", Physical: true, Oper: "up", InErrors: internal},
+			{Index: 2, Name: "Ethernet1/2", Physical: true, Oper: "up", InErrors: cable},
+		}}}})
+	}
+	run(1000, 0)
+	if ev := run(1216, 0); len(ev) != 0 {
+		t.Fatalf("one burst on an internal link is not an alert: %v", ev)
+	}
+	s.Read(func(st *State) {
+		r := st.Reports(t0)
+		if len(r.ErrorPorts) != 1 || r.ErrorPorts[0].Count != 216 || !strings.Contains(r.ErrorPorts[0].Detail, "not a cable") {
+			t.Errorf("the report must still show it: %+v", r.ErrorPorts)
+		}
+	})
+	run(1216, 0) // a clean check starts the count again
+	run(1416, 0)
+	if ev := run(1616, 0); len(ev) != 0 {
+		t.Fatalf("two in a row is still quiet: %v", ev)
+	}
+	ev := run(1816, 0)
+	if len(ev) != 1 || ev[0].Kind != "port_errors" || ev[0].Severity != "warning" || !strings.Contains(ev[0].Summary, "3 checks in a row, 200 in the last one") || strings.Contains(ev[0].Summary, "duplex") {
+		t.Fatalf("third in a row: %v", ev)
+	}
+	if ev := run(2016, 0); len(ev) != 0 {
+		t.Fatalf("one warning per stretch: %v", ev)
+	}
+	// A real port still warns at once.
+	if ev := run(2016, 60); len(ev) != 1 || !strings.Contains(ev[0].Summary, "Ethernet1/2: 60 new errors") || !strings.Contains(ev[0].Summary, "cable") {
+		t.Fatalf("real port: %v", ev)
+	}
+}

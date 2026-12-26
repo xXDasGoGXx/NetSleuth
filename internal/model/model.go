@@ -1,7 +1,10 @@
 // Package model holds what NetSleuth knows about the network.
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Device is one SNMP-speaking network device (switch, router, firewall, AP).
 type Device struct {
@@ -61,6 +64,14 @@ type Interface struct {
 	VLAN        int    `json:"vlan,omitempty"` // access VLAN / PVID
 	Trunk       bool   `json:"trunk,omitempty"`
 	Physical    bool   `json:"physical"` // an Ethernet-like port, not a VLAN or loopback
+}
+
+// Internal reports a link between a device's own components, such as the
+// Internal-Data and Internal-Control interfaces of a Cisco firewall. Nothing
+// plugs into it, so its errors never point at a cable, optic or duplex.
+func (i Interface) Internal() bool {
+	n := strings.ToLower(i.Name)
+	return strings.Contains(n, "internal-data") || strings.Contains(n, "internal-control")
 }
 
 type Neighbor struct {
