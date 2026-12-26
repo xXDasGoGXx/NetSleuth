@@ -111,6 +111,9 @@ func (st *State) Reports(now time.Time) Reports {
 				er := row
 				er.Count = delta
 				er.Detail = "new errors in the last check: " + itoa(delta) + "; total since the counters were cleared: " + itoa(total)
+				if it.Internal() {
+					er.Detail += "; a link inside the device, not a cable"
+				}
 				r.ErrorPorts = append(r.ErrorPorts, er)
 			}
 			if c := portNodes[[2]string{d.ID, it.Name}]; c > 1 {

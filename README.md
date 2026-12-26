@@ -14,7 +14,7 @@ It has no SNMP code of its own. It runs the standard **net-snmp** tools (`snmpbu
 - **Devices:** model, serial, software, uptime, every port with its state, speed, VLAN, description, the neighbour on it and the devices behind it.
 - **Map:** the topology from CDP and LLDP. Access points and other neighbours that do not answer SNMP are shown too, with their clients hanging off them.
 - **History per device:** first seen, last seen, port moves, address changes.
-- **Events:** new devices on the network, devices that moved, a switch or router that rebooted or stopped answering, an important port going down, new port errors, a neighbour lost, a software change.
+- **Events:** new devices on the network, devices that moved, a switch or router that rebooted or stopped answering, an important port going down, new port errors (on a link inside a device, such as a Cisco firewall's `Internal-Data0/0`, only when they continue for 3 checks in a row), a neighbour lost, a software change.
 - **Reports:** free ports (down 30+ days), ports with new errors, shared ports (an unmanaged switch or AP behind them), IP conflicts, devices not seen for a week, and an inventory of parts with serials. Nodes and inventory export as CSV.
 - **Alerts (opt-in):** email, [ntfy](https://ntfy.sh) or a webhook. The same message is not repeated within 6 hours, there are at most 6 messages an hour, and you also get "recovered" messages.
 - **Private MACs recognised:** phones and laptops use a made-up address per network. NetSleuth marks these instead of reporting an "unknown maker".

@@ -25,13 +25,15 @@ const (
 	maxHistory     = 50
 	pruneNodeAfter = 180 * 24 * time.Hour
 	errorThreshold = 50 // new errors on one port between two runs worth a warning
+	internalRuns   = 3  // runs in a row over errorThreshold before an internal link is worth a warning
 )
 
 type DevMeta struct {
 	FirstSeen time.Time         `json:"first_seen"`
-	LastSeen  time.Time         `json:"last_seen"` // last time it answered
-	Errors    map[int]uint64    `json:"errors"`    // in+out errors per ifIndex at the last run
-	ErrDelta  map[int]uint64    `json:"err_delta"` // new errors in the last run
+	LastSeen  time.Time         `json:"last_seen"`          // last time it answered
+	Errors    map[int]uint64    `json:"errors"`             // in+out errors per ifIndex at the last run
+	ErrDelta  map[int]uint64    `json:"err_delta"`          // new errors in the last run
+	ErrRuns   map[int]int       `json:"err_runs,omitempty"` // runs in a row over errorThreshold, internal links only
 	Oper      map[int]string    `json:"oper"`
 	Neighbors map[string]string `json:"neighbors"` // "port|name" -> port
 }
@@ -362,11 +364,13 @@ func portEvents(d *model.Device, meta *DevMeta, compare bool, emit func(sev, kin
 		neigh[n.LocalIfIndex] = n.RemoteName
 	}
 	if meta.Errors == nil || !compare {
+		meta.ErrRuns = nil
 		meta.Errors, meta.Oper = map[int]uint64{}, map[int]string{}
 	}
 	delta := map[int]uint64{}
 	oper := map[int]string{}
 	errs := map[int]uint64{}
+	runs := map[int]int{}
 	for _, it := range d.Interfaces {
 		if !it.Physical {
 			continue
@@ -379,7 +383,16 @@ func portEvents(d *model.Device, meta *DevMeta, compare bool, emit func(sev, kin
 		}
 		if prev, ok := meta.Errors[it.Index]; ok && e >= prev {
 			delta[it.Index] = e - prev
-			if e-prev >= errorThreshold {
+			switch {
+			case e-prev < errorThreshold:
+			case it.Internal():
+				// A traffic burst overruns such a link now and then. It stays in
+				// the port error report; only errors that keep coming are news.
+				runs[it.Index] = meta.ErrRuns[it.Index] + 1
+				if runs[it.Index] == internalRuns {
+					emit("warning", "port_errors", d.ID, "%s %s: errors in %d checks in a row, %d in the last one. This link is inside the device, not a cable: usually more traffic than it can buffer.", d.ID, it.Name, internalRuns, e-prev)
+				}
+			default:
 				emit("warning", "port_errors", d.ID, "%s %s%s: %d new errors since the last check (cable, optic or duplex problem?).", d.ID, it.Name, aliasOf(it), e-prev)
 			}
 		}
@@ -417,7 +430,7 @@ func portEvents(d *model.Device, meta *DevMeta, compare bool, emit func(sev, kin
 		}
 	}
 	meta.Neighbors = nb
-	meta.Errors, meta.Oper, meta.ErrDelta = errs, oper, delta
+	meta.Errors, meta.Oper, meta.ErrDelta, meta.ErrRuns = errs, oper, delta, runs
 }
 
 func aliasOf(it model.Interface) string {
